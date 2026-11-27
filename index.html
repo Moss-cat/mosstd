@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>tdhub · 塔防游戏中心</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230b0f14'/><rect x='9' y='9' width='14' height='14' rx='3' fill='%23132430' stroke='%234cc9f0' stroke-width='2'/><g fill='%234cc9f0'><rect x='4' y='12' width='4' height='2' rx='1'/><rect x='4' y='17' width='4' height='2' rx='1'/><rect x='24' y='12' width='4' height='2' rx='1'/><rect x='24' y='17' width='4' height='2' rx='1'/><rect x='12' y='4' width='2' height='4' rx='1'/><rect x='18' y='4' width='2' height='4' rx='1'/><rect x='12' y='24' width='2' height='4' rx='1'/><rect x='18' y='24' width='2' height='4' rx='1'/></g><path d='M17.6 10.5l-4.6 6.4h3l-1.4 4.6 4.8-6.6h-3.1z' fill='%23ffd166'/></svg>">
+<link rel="stylesheet" href="home.css">
+</head>
+<body>
+<div class="bg-grid"></div>
+
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="logo" href="index.html">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0b0f14"/><rect x="9" y="9" width="14" height="14" rx="3" fill="#132430" stroke="#4cc9f0" stroke-width="2"/><g fill="#4cc9f0"><rect x="4" y="12" width="4" height="2" rx="1"/><rect x="4" y="17" width="4" height="2" rx="1"/><rect x="24" y="12" width="4" height="2" rx="1"/><rect x="24" y="17" width="4" height="2" rx="1"/><rect x="12" y="4" width="2" height="4" rx="1"/><rect x="18" y="4" width="2" height="4" rx="1"/><rect x="12" y="24" width="2" height="4" rx="1"/><rect x="18" y="24" width="2" height="4" rx="1"/></g><path d="M17.6 10.5l-4.6 6.4h3l-1.4 4.6 4.8-6.6h-3.1z" fill="#ffd166"/></svg>
+      <b>td<span>hub</span></b>
+      <em>塔防游戏中心</em>
+    </a>
+
+    <div class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4.2-4.2"/></svg>
+      <input id="q" type="search" autocomplete="off" placeholder="搜索游戏、类型或标签，如「塔防」「像素」" aria-label="搜索游戏">
+      <kbd>ESC</kbd>
+    </div>
+
+    <div class="top-count">共 <b id="gameCount">1</b> 款</div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero" id="hero"></section>
+  <div class="rows" id="rows"></div>
+
+  <section class="soon">
+    <div class="soon-tag">COMING SOON</div>
+    <h2>敬请期待</h2>
+    <p>更多塔防游戏正在开发中。新的世界、新的机制，完成后都会出现在这里。</p>
+    <div class="soon-dots"><i></i><i></i><i></i></div>
+  </section>
+
+  <div class="site-foot">tdhub · 塔防游戏中心</div>
+</main>
+
+<script src="assets/audio.js?v=4"></script>
+<script src="home.js?v=9"></script>
+</body>
+</html>

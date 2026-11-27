@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HEXWAR · 六角争霸</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230a120e'/><path d='M16 4l10 6v12l-10 6-10-6V10z' fill='%23152820' stroke='%23ffd166' stroke-width='2'/><path d='M16 10l5 3v6l-5 3-5-3v-6z' fill='%234cc9f0'/></svg>">
+<link rel="stylesheet" href="style.css?v=3">
+</head>
+<body>
+<div class="bg-hex"></div>
+
+<header class="topbar">
+  <div class="wrap bar">
+    <a class="logo" href="../index.html">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 3.5l10.8 6.2v12.6L16 28.5 5.2 22.3V9.7z" fill="#101d16" stroke="#ffd166" stroke-width="1.8"/>
+        <path d="M16 9l6 3.5v7L16 23l-6-3.5v-7z" fill="#4cc9f0" opacity=".9"/>
+        <path d="M16 9v14M10 12.5l12 7M22 12.5l-12 7" stroke="#0b1410" stroke-width="1" opacity=".5"/>
+      </svg>
+      <b>HEX<span>WAR</span></b>
+      <em>六角争霸</em>
+    </a>
+    <div class="top-note">2-4 人联机 · 回合制规划 · 六角战争</div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ================= 大厅 ================= -->
+  <section id="lobby" class="lobby">
+    <div class="lobby-main">
+      <div class="hero">
+        <span class="kicker">ONLINE HEX TOWER DEFENSE</span>
+        <h1>六角<span>争霸</span></h1>
+        <p>在六角大陆上挖金、造塔、养兵。每回合开始前规划行军路线，让步兵踩住金矿，再把对手的主塔碾成废墟。</p>
+        <div class="facts">
+          <span><b>2-4</b>玩家</span>
+          <span><b>12</b>种族</span>
+          <span><b>1141</b>地块</span>
+          <span><b>混战 / 2v2</b>模式</span>
+        </div>
+      </div>
+
+      <div class="sec-head"><h2>选择种族</h2><em>主塔升到 Lv.2 / Lv.3 解锁 2 个种族技能</em></div>
+      <div id="races" class="races"></div>
+
+      <div class="rules">
+        <div class="rule"><b>01 规划</b><p>每回合先布置：画行军路线、造塔、补兵、升级主塔。所有人准备后自动开战。</p></div>
+        <div class="rule"><b>02 挖金</b><p>任何兵种站上金矿，每回合都为基地赚黄金。中央矿区是必争之地。</p></div>
+        <div class="rule"><b>03 攻防</b><p>同格敌军自动交战，防御塔会射击射程内目标。部队贴住敌方建筑即可拆塔。</p></div>
+        <div class="rule"><b>04 技能</b><p>每种种族有 2 个专属技能，主塔升到 Lv.2 / Lv.3 解锁；每回合各能用一次。</p></div>
+        <div class="rule"><b>05 胜利</b><p>摧毁所有对手的主塔。2v2 模式下与队友共享胜利。</p></div>
+      </div>
+    </div>
+
+    <aside class="lobby-side">
+      <div class="panel" id="entryPanel">
+        <label class="field"><span>指挥官名称</span><input id="pname" maxlength="8" placeholder="输入名字" autocomplete="off"></label>
+        <div class="btns">
+          <button id="btnCreate" class="btn primary">创建房间</button>
+          <button id="btnJoinToggle" class="btn">加入房间</button>
+        </div>
+        <div id="joinRow" class="join-row hidden">
+          <input id="roomInput" maxlength="4" placeholder="4 位房间码" autocomplete="off">
+          <button id="btnJoinGo" class="btn primary small">进入</button>
+        </div>
+        <button id="btnSolo" class="btn ghost full">单机练习 · 对战简单 AI</button>
+        <p class="hint">联机使用 P2P 直连，创建房间后把房间码发给朋友。</p>
+      </div>
+
+      <div id="roomPanel" class="panel hidden">
+        <div class="room-head">
+          <span>房间码</span>
+          <b id="roomCode">----</b>
+          <button id="btnCopy" class="btn tiny">复制邀请</button>
+          <button id="btnLeaveRoom" class="btn tiny ghost">离开</button>
+        </div>
+        <div id="modeRow" class="mode-row">
+          <button class="mode-btn active" data-mode="ffa">自由混战</button>
+          <button class="mode-btn" data-mode="team">2v2 组队</button>
+        </div>
+        <div id="seatList" class="seats"></div>
+        <div class="btns">
+          <button id="btnReadyLobby" class="btn">准备</button>
+          <button id="btnStart" class="btn primary">开始对局</button>
+        </div>
+        <p class="hint" id="lobbyHint">等待队友加入…</p>
+      </div>
+
+      <div id="netState" class="net-state">未连接</div>
+    </aside>
+  </section>
+
+  <!-- ================= 对局 ================= -->
+  <section id="game" class="game hidden">
+    <div class="board-col">
+      <div class="board-head">
+        <div class="phase"><b id="roundNo">第 1 回合</b><span id="phaseName">规划阶段</span></div>
+        <div class="timer" id="timer">50</div>
+        <div class="board-actions"><button id="btnHome" class="btn tiny ghost">回主塔</button><button id="btnLeave" class="btn tiny ghost">退出对局</button></div>
+      </div>
+      <div class="board-wrap">
+        <canvas id="map"></canvas>
+        <div class="board-tip" id="boardHint">点击我方军队选中，再点地块添加行军路点</div>
+      </div>
+      <div class="legend">
+        <span><i class="lg gold"></i>金矿</span>
+        <span><i class="lg rock"></i>山岩</span>
+        <span><i class="lg tower"></i>防御塔</span>
+        <span><i class="lg base"></i>主塔</span>
+        <span><i class="lg army"></i>军队</span>
+        <span class="lg-tip">左键操作 · 右键撤销 · 拖拽平移 · 滚轮缩放</span>
+      </div>
+    </div>
+
+    <aside class="side">
+      <div class="you-card" id="youCard"></div>
+
+      <div class="sec">
+        <div class="sec-head"><h3>我的军队</h3><em>点击选中</em></div>
+        <div id="armyList" class="army-list"></div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-head"><h3>建造</h3><em>选塔后点地块</em></div>
+        <div id="shop" class="shop"></div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-head"><h3>种族技能</h3><em>主塔 Lv.2 / Lv.3 解锁</em></div>
+        <div id="skills" class="skills"></div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-head"><h3>升级</h3><em>持续变强</em></div>
+        <div id="upgrades" class="upgrades"></div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-head"><h3>战场</h3><em>实时战况</em></div>
+        <div id="playersMini" class="players-mini"></div>
+      </div>
+
+      <div class="sec log-sec">
+        <div class="sec-head"><h3>战报</h3></div>
+        <div id="log" class="log"></div>
+      </div>
+
+      <button id="btnReady" class="btn primary full ready-btn">准备完毕</button>
+    </aside>
+  </section>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<div id="over" class="over hidden">
+  <div class="over-card">
+    <span class="over-kicker">BATTLE OVER</span>
+    <h2 id="overTitle">胜利</h2>
+    <p id="overSub"></p>
+    <button id="btnBack" class="btn primary">返回大厅</button>
+  </div>
+</div>
+
+<script src="../assets/audio.js?v=5"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="core.js?v=4"></script>
+<script src="net.js?v=4"></script>
+<script src="ui.js?v=4"></script>
+<script src="render.js?v=4"></script>
+<script src="game.js?v=4"></script>
+</body>
+</html>

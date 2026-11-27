@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CHIP TD · 芯片塔防</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230b0f14'/><rect x='9' y='9' width='14' height='14' rx='3' fill='%23132430' stroke='%234cc9f0' stroke-width='2'/><g fill='%234cc9f0'><rect x='4' y='12' width='4' height='2' rx='1'/><rect x='4' y='17' width='4' height='2' rx='1'/><rect x='24' y='12' width='4' height='2' rx='1'/><rect x='24' y='17' width='4' height='2' rx='1'/><rect x='12' y='4' width='2' height='4' rx='1'/><rect x='18' y='4' width='2' height='4' rx='1'/><rect x='12' y='24' width='2' height='4' rx='1'/><rect x='18' y='24' width='2' height='4' rx='1'/></g><path d='M17.6 10.5l-4.6 6.4h3l-1.4 4.6 4.8-6.6h-3.1z' fill='%23ffd166'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=40">
+</head>
+<body>
+<div id="app">
+
+  <!-- ================= 主页面 ================= -->
+  <section id="screen-home" class="screen active">
+    <header class="home-top">
+      <div class="brand">CHIP<span>TD</span></div>
+      <div class="home-meta">
+        <span>商店金币 <b id="homeGold">0</b></span>
+        <span>进度 <b id="homeProg">0</b> / 500</span>
+      </div>
+      <div class="home-actions">
+        <button id="btnShop" class="primary">商 店</button>
+        <button id="btnForge">工 坊</button>
+        <button id="btnCodex">图 鉴</button>
+        <button id="btnRank">排行榜</button>
+        <button id="btnPvp" class="ghost">联机对战</button>
+        <button id="btnReset" class="ghost">清空记录</button>
+      </div>
+    </header>
+
+    <div id="worldRow" class="world-row"></div>
+
+    <div class="home-panel">
+      <div class="home-panel-head">
+        <h2 id="worldTitle">翡翠边境</h2>
+        <span id="worldSub">WORLD 1 · 1 - 50</span>
+        <button id="eliteToggle" class="mode-btn">精英模式：关</button>
+      </div>
+      <div id="levelGrid" class="level-grid"></div>
+    </div>
+
+    <footer class="home-foot">基地血量 10 · 通关结算 = 局内剩余金币 × 基地血量 ÷ 100 · 进度自动保存</footer>
+  </section>
+
+  <!-- ================= 战斗 ================= -->
+  <section id="screen-battle" class="screen">
+    <header id="topbar">
+      <button id="btnHome" class="ghost">← 主页</button>
+      <div class="brand small">CHIP<span>TD</span></div>
+      <div class="stat"><i>关卡</i><b id="stLevel">-</b></div>
+      <div class="stat"><i>波次</i><b id="stWave">0/0</b></div>
+      <div class="stat gold"><i>局内金币</i><b id="stGold">0</b></div>
+      <div class="stat hp"><i>基地血量</i><b id="stLives">10</b></div>
+      <div class="stat"><i>携带</i><b id="stCarry">0/3</b></div>
+      <div class="stat" id="pvpStat" style="display:none"><i>对手</i><b id="stPvp">-</b></div>
+      <button id="btnWave" class="primary">开始波次</button>
+      <button id="btnPause" title="暂停 / 继续（P）">暂停</button>
+      <button id="btnSpeed" title="切换倍速">×1</button>
+    </header>
+
+    <main>
+      <section id="stage">
+        <canvas id="game"></canvas>
+        <div id="pauseTag" class="hidden">已暂停 · 仍可建造</div>
+        <div id="towerInfo" class="hidden"></div>
+        <div id="overlay" class="hidden">
+          <div class="ov-box">
+            <h2 id="ovTitle"></h2>
+            <p id="ovText"></p>
+            <div id="ovBtns"></div>
+          </div>
+        </div>
+      </section>
+
+      <aside id="side">
+        <div class="panel-head"><span>建造栏</span><em id="buildHint">携带 0/3</em></div>
+        <input id="buildSearch" class="search-input" placeholder="搜索炮塔 / 装置名称…">
+        <div id="buildList" class="card-grid"></div>
+        <div class="side-note">选中后点击地面放置 · 右键取消 · 装置只能放路径</div>
+      </aside>
+    </main>
+
+    <footer id="hint">左键放置 · 右键取消 · 点击已建建筑查看详情与改名 · 空格开始波次</footer>
+  </section>
+
+  <!-- ================= 独立功能弹层 ================= -->
+  <div id="modal" class="hidden">
+    <div class="modal-box">
+      <header class="modal-head">
+        <b id="modalTitle">商店</b>
+        <span id="modalGold"></span>
+        <button id="modalClose" class="ghost">关闭</button>
+      </header>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+</div>
+
+<script>
+/* 向游戏中心记一次游玩，供主页「最近在玩」等推荐使用 */
+try {
+  var hk = 'tdhub_history_v1';
+  var hh = JSON.parse(localStorage.getItem(hk) || '{}');
+  var he = hh.chiptd || { plays: 0 };
+  he.plays = (he.plays || 0) + 1;
+  he.last = Date.now();
+  hh.chiptd = he;
+  localStorage.setItem(hk, JSON.stringify(hh));
+} catch (e) { /* 隐私模式忽略 */ }
+</script>
+<script src="../assets/audio.js?v=4"></script>
+<script src="data.js?v=43"></script>
+<script src="draw.js?v=43"></script>
+<script src="game.js?v=43"></script>
+</body>
+</html>
