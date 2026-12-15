@@ -290,9 +290,196 @@ function hexArt() {
   </svg>`;
 }
 
+/* 反向塔防封面：起点部署区、AI 防线、我方兵种向终点冲 */
+function reverseArt() {
+  const u = 'rv' + (++artSeq);
+  return `<svg viewBox="0 0 320 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="${u}s" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#1a0f18"/><stop offset="1" stop-color="#0f0a14"/>
+      </linearGradient>
+      <pattern id="${u}g" width="24" height="24" patternUnits="userSpaceOnUse">
+        <path d="M24 0H0V24" fill="none" stroke="#2a1a28" stroke-width="1"/>
+      </pattern>
+      <radialGradient id="${u}a" cx=".15" cy=".5" r=".6">
+        <stop offset="0" stop-color="#ff6b8a" stop-opacity=".35"/><stop offset="1" stop-color="#ff6b8a" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="${u}b" cx=".85" cy=".5" r=".6">
+        <stop offset="0" stop-color="#ffd166" stop-opacity=".3"/><stop offset="1" stop-color="#ffd166" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="320" height="170" fill="url(#${u}s)"/>
+    <rect width="320" height="170" fill="url(#${u}g)" opacity=".6"/>
+    <rect width="320" height="170" fill="url(#${u}a)"/>
+    <rect width="320" height="170" fill="url(#${u}b)"/>
+    <!-- 路径：从左到右一条通道 -->
+    <rect x="0" y="70" width="320" height="30" fill="#1f1122" rx="2"/>
+    <path d="M0 85h320" stroke="#ffd166" stroke-width="2" stroke-dasharray="10 6" opacity=".45"/>
+    <!-- 起点（入） -->
+    <rect x="0" y="70" width="22" height="30" fill="#7ec850" opacity=".3"/>
+    <path d="M11 76 L16 85 L11 94" fill="#7ec850"/>
+    <!-- 终点（出） -->
+    <rect x="298" y="70" width="22" height="30" fill="#ff5f7e" opacity=".3"/>
+    <path d="M309 76 L304 85 L309 94" fill="#ff5f7e"/>
+    <!-- AI 塔群（右侧） -->
+    <g>
+      <rect x="232" y="58" width="14" height="14" rx="2" fill="#9ef0a0" opacity=".22"/>
+      <path d="M232 58h14v14h-14z" fill="none" stroke="#9ef0a0" stroke-width="1.4"/>
+      <text x="239" y="70" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#fff">🏹</text>
+      <rect x="210" y="98" width="14" height="14" rx="2" fill="#ffae5e" opacity=".22"/>
+      <path d="M210 98h14v14h-14z" fill="none" stroke="#ffae5e" stroke-width="1.4"/>
+      <text x="217" y="110" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#fff">💣</text>
+      <rect x="252" y="98" width="14" height="14" rx="2" fill="#8ab4ff" opacity=".22"/>
+      <path d="M252 98h14v14h-14z" fill="none" stroke="#8ab4ff" stroke-width="1.4"/>
+      <text x="259" y="110" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#fff">❄️</text>
+    </g>
+    <!-- 我方进攻（左侧） -->
+    <g>
+      <circle cx="60" cy="85" r="9" fill="#1a0b17" stroke="#ff6b8a" stroke-width="2"/>
+      <text x="60" y="90" font-family="sans-serif" font-size="10" text-anchor="middle" fill="#fff">🗡️</text>
+      <circle cx="85" cy="85" r="9" fill="#1a0b17" stroke="#8ab4ff" stroke-width="2"/>
+      <text x="85" y="90" font-family="sans-serif" font-size="10" text-anchor="middle" fill="#fff">🛡️</text>
+      <circle cx="110" cy="85" r="9" fill="#1a0b17" stroke="#9ef0a0" stroke-width="2"/>
+      <text x="110" y="90" font-family="sans-serif" font-size="10" text-anchor="middle" fill="#fff">🏹</text>
+      <!-- 射出的箭矢 -->
+      <g stroke="#ffd166" stroke-width="1.6" opacity=".6">
+        <line x1="125" y1="82" x2="205" y2="82"/>
+        <line x1="125" y1="88" x2="195" y2="88"/>
+        <line x1="125" y1="94" x2="215" y2="94"/>
+      </g>
+    </g>
+    <!-- 起点部署区高亮 -->
+    <rect x="2" y="58" width="24" height="44" fill="rgba(255,107,138,.12)" stroke="#ff6b8a" stroke-dasharray="3 3" stroke-width="1"/>
+    <text x="14" y="111" font-family="sans-serif" font-size="7" fill="#ff6b8a" text-anchor="middle">部署区</text>
+    <!-- 装饰 -->
+    <g fill="#dff0ff" opacity=".35">
+      <circle cx="20" cy="24" r="1"/><circle cx="66" cy="20" r=".9"/><circle cx="260" cy="22" r="1"/>
+      <circle cx="304" cy="148" r=".9"/><circle cx="190" cy="148" r="1"/>
+    </g>
+  </svg>`;
+}
+
+/* 节奏塔防封面：蛇形路径 + 节拍器 + 音符敌人 */
+function rhythmArt() {
+  const u = 'rh' + (++artSeq);
+  return `<svg viewBox="0 0 320 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="${u}s" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#081620"/><stop offset="1" stop-color="#03090f"/>
+      </linearGradient>
+      <radialGradient id="${u}b" cx=".5" cy=".5" r=".55">
+        <stop offset="0" stop-color="#ffd166" stop-opacity=".25"/><stop offset="1" stop-color="#ffd166" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="${u}bpm" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#ffd166"/><stop offset="1" stop-color="#ff9f4d"/>
+      </linearGradient>
+    </defs>
+    <rect width="320" height="170" fill="url(#${u}s)"/>
+    <ellipse cx="160" cy="85" rx="140" ry="60" fill="url(#${u}b)"/>
+    <!-- 蛇形路径（用 4 段折线） -->
+    <path d="M10 34 H310 M310 34 V84 H10 M10 84 V134 H310 M310 134 V150"
+          fill="none" stroke="#ffd166" stroke-width="3" stroke-dasharray="8 6" opacity=".5"/>
+    <!-- 起点（入） -->
+    <circle cx="14" cy="34" r="8" fill="#7ec850"/>
+    <text x="14" y="37" font-family="sans-serif" font-size="9" text-anchor="middle" fill="#fff" font-weight="bold">入</text>
+    <!-- 终点（出） -->
+    <circle cx="306" cy="150" r="8" fill="#ff5f7e"/>
+    <text x="306" y="153" font-family="sans-serif" font-size="9" text-anchor="middle" fill="#fff" font-weight="bold">出</text>
+    <!-- 音符敌人沿路径走（3 个位置） -->
+    <g>
+      <circle cx="140" cy="34" r="8" fill="#d14d5b"/>
+      <text x="140" y="39" font-family="sans-serif" font-size="12" text-anchor="middle">♩</text>
+      <circle cx="200" cy="84" r="8" fill="#ffae5e"/>
+      <text x="200" y="89" font-family="sans-serif" font-size="12" text-anchor="middle">♫</text>
+      <circle cx="80" cy="134" r="10" fill="#ffd166"/>
+      <text x="80" y="140" font-family="sans-serif" font-size="14" text-anchor="middle">𝅝</text>
+    </g>
+    <!-- 非路径格上的塔 -->
+    <g>
+      <rect x="28" y="42" width="16" height="16" rx="3" fill="#0a1a20" stroke="#ffd166" stroke-width="1.4"/>
+      <text x="36" y="53" font-family="sans-serif" font-size="11" text-anchor="middle">♪</text>
+      <rect x="278" y="44" width="16" height="16" rx="3" fill="#0a1a20" stroke="#9ef0a0" stroke-width="1.4"/>
+      <text x="286" y="55" font-family="sans-serif" font-size="11" text-anchor="middle">♫</text>
+      <rect x="34" y="92" width="16" height="16" rx="3" fill="#0a1a20" stroke="#8ab4ff" stroke-width="1.4"/>
+      <text x="42" y="103" font-family="sans-serif" font-size="11" text-anchor="middle">⏸</text>
+      <rect x="260" y="102" width="16" height="16" rx="3" fill="#0a1a20" stroke="#c9a7ff" stroke-width="1.4"/>
+      <text x="268" y="113" font-family="sans-serif" font-size="11" text-anchor="middle">〰</text>
+    </g>
+    <!-- BPM 节拍器底部条 -->
+    <rect x="20" y="152" width="280" height="10" rx="3" fill="#0a1f28"/>
+    <rect x="20" y="152" width="140" height="10" rx="3" fill="url(#${u}bpm)" opacity=".85"/>
+    <!-- 节拍 flash -->
+    <rect x="20" y="152" width="280" height="10" rx="3" fill="#ffd166" opacity=".12"/>
+    <text x="22" y="149" font-family="sans-serif" font-size="8" fill="#5fa8ae">BPM 100</text>
+    <!-- 装饰音符 -->
+    <g font-family="sans-serif" font-size="16" fill="#ffd166" opacity=".35">
+      <text x="286" y="30">♪</text><text x="16" y="78">♫</text><text x="296" y="122">♪</text>
+    </g>
+  </svg>`;
+}
+
+/* 迷宫塔防封面：网格 + 路径高亮 + 四塔 */
+function mazeArt() {
+  const u = 'mz' + (++artSeq);
+  return `<svg viewBox="0 0 320 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="${u}s" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#0a1218"/><stop offset="1" stop-color="#050a0e"/>
+      </linearGradient>
+      <linearGradient id="${u}path" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#ffd166" stop-opacity=".7"/><stop offset="1" stop-color="#ffd166" stop-opacity=".1"/>
+      </linearGradient>
+    </defs>
+    <rect width="320" height="170" fill="url(#${u}s)"/>
+    <!-- 网格 16×8 cell 20px -->
+    ${Array.from({length:8},(_,y)=>Array.from({length:16},(_,x)=>`
+      <rect x="${x*20+2}" y="${y*20+5}" width="18" height="18" rx="1.5"
+            fill="${((x+y)&1)?'#151e25':'#121a21'}" stroke="#1f2e38" stroke-width=".5"/>
+    `).join('')).join('')}
+    <!-- 路径高亮（一条弯曲路径） -->
+    <path d="M12 14 L72 14 L72 54 L212 54 L212 114 L132 114 L132 154 L308 154"
+          fill="none" stroke="url(#${u}path)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>
+    <!-- 起点 -->
+    <circle cx="12" cy="14" r="7" fill="#7ec850"/>
+    <text x="12" y="18" font-family="sans-serif" font-size="9" text-anchor="middle" fill="#fff" font-weight="bold">起</text>
+    <!-- 终点 -->
+    <circle cx="308" cy="154" r="7" fill="#ff5f7e"/>
+    <text x="308" y="158" font-family="sans-serif" font-size="9" text-anchor="middle" fill="#fff" font-weight="bold">终</text>
+    <!-- 4 座塔在非路径格上 -->
+    <g>
+      <rect x="92" y="66" width="18" height="18" rx="3" fill="#0b1510" stroke="#9ef0a0" stroke-width="1.6"/>
+      <text x="101" y="78" font-family="sans-serif" font-size="11" text-anchor="middle">🏹</text>
+      <circle cx="101" cy="75" r="22" fill="none" stroke="#9ef0a0" stroke-dasharray="3 3" stroke-width="1" opacity=".3"/>
+    </g>
+    <g>
+      <rect x="152" y="34" width="18" height="18" rx="3" fill="#0b1510" stroke="#8ab4ff" stroke-width="1.6"/>
+      <text x="161" y="46" font-family="sans-serif" font-size="11" text-anchor="middle">❄️</text>
+    </g>
+    <g>
+      <rect x="232" y="86" width="18" height="18" rx="3" fill="#0b1510" stroke="#ffae5e" stroke-width="1.6"/>
+      <text x="241" y="98" font-family="sans-serif" font-size="11" text-anchor="middle">💣</text>
+    </g>
+    <g>
+      <rect x="52" y="126" width="18" height="18" rx="3" fill="#0b1510" stroke="#c9a7ff" stroke-width="1.6"/>
+      <text x="61" y="138" font-family="sans-serif" font-size="11" text-anchor="middle">⚡</text>
+    </g>
+    <!-- 路径上的敌人 -->
+    <g>
+      <circle cx="132" cy="54" r="6" fill="#d14d5b"/>
+      <circle cx="172" cy="54" r="6" fill="#ffae5e"/>
+      <circle cx="212" cy="84" r="7" fill="#8ab4ff"/>
+    </g>
+  </svg>`;
+}
+
 function art(g) {
-  if (g && g.id === 'hexwar') return hexArt();
-  return g && g.id === 'trees' ? treeArt() : chipArt();
+  if (!g) return '';
+  if (g.id === 'hexwar') return hexArt();
+  if (g.id === 'trees') return treeArt();
+  if (g.id === 'reverse') return reverseArt();
+  if (g.id === 'rhythm') return rhythmArt();
+  if (g.id === 'maze') return mazeArt();
+  return chipArt();
 }
 
 /* ---------------- 卡片 ---------------- */
