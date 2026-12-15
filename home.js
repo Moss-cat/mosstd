@@ -46,7 +46,21 @@ const GAMES = [
     url: 'hexwar/index.html',
     addedAt: Date.parse('2026-11-22T00:00:00+08:00'),
     hot: 86,
-    stats: [['4', '联机人数'], ['12', '种族'], ['91', '地块'], ['2', '模式']]
+    stats: [['4', '联机人数'], ['12', '种族'], ['1141', '地块'], ['2', '模式']]
+  },
+  {
+    id: 'maze',
+    name: 'MAZE TD · 迷宫塔防',
+    short: 'MAZE TD',
+    heroTitle: 'MAZE <span>TD</span> · 迷宫塔防',
+    sub: '自由建造迷宫 · 10 波 Roguelike · 四塔协同',
+    desc: '在 16×16 网格上放塔造迷宫，逼敌人绕远，同时塔要够狠。每波结束三选一强化，箭/冰/爆/特斯拉四塔链出不同战术。',
+    tags: ['塔防', '迷宫', '肉鸽', '策略'],
+    url: 'maze/maze.html',
+    addedAt: Date.parse('2026-12-15T00:00:00+08:00'),
+    hot: 78,
+    stats: [['16', '网格'], ['4', '塔种'], ['5', '敌种'], ['10', '波次']],
+    featured: true
   }
 ];
 

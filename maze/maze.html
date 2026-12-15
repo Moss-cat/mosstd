@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>迷宫塔防 · MOSSTD</title>
+<link rel="stylesheet" href="maze.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap bar">
+    <a class="logo" href="../index.html">
+      <b>MOSSTD</b><em>迷宫塔防</em>
+    </a>
+    <div class="top-note">放塔造迷宫 · 逼敌人绕远 · 十波通关</div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="game-main">
+    <canvas id="mazeCanvas"></canvas>
+    <div id="flash" class="flash"></div>
+  </section>
+
+  <aside class="side">
+    <div class="hud">
+      <div class="hud-row"><span>💰 金</span><b id="gold">200</b></div>
+      <div class="hud-row"><span>❤️ 命</span><b id="lives">20</b></div>
+      <div class="hud-row"><span>🌊 波</span><b id="wave">0/10</b></div>
+      <div class="hud-row"><span>🏆 分</span><b id="score">0</b></div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head"><h3>造塔（1-4）</h3></div>
+      <div id="towers" class="towers">
+        <button id="tower_arrow" class="tower" data-kind="arrow">
+          <span class="t-glyph">🏹</span>
+          <span class="t-name">箭塔</span>
+          <span class="t-stat">射程3 · 伤害12</span>
+          <em class="cost">50</em>
+        </button>
+        <button id="tower_ice" class="tower" data-kind="ice">
+          <span class="t-glyph">❄️</span>
+          <span class="t-name">冰塔</span>
+          <span class="t-stat">减速50% · 轻伤</span>
+          <em class="cost">70</em>
+        </button>
+        <button id="tower_bomb" class="tower" data-kind="bomb">
+          <span class="t-glyph">💣</span>
+          <span class="t-name">爆塔</span>
+          <span class="t-stat">溅射1.3格</span>
+          <em class="cost">100</em>
+        </button>
+        <button id="tower_tesla" class="tower" data-kind="tesla">
+          <span class="t-glyph">⚡</span>
+          <span class="t-name">特斯拉</span>
+          <span class="t-stat">链3敌</span>
+          <em class="cost">140</em>
+        </button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head"><h3>所选塔</h3><em>左键放 · 右键拆</em></div>
+      <div id="upgradePanel" class="up-panel hidden"></div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head"><h3>操作</h3></div>
+      <button id="nextWaveBtn" class="btn primary full">▶ 下一波 (N)</button>
+      <div class="hint-row">空格暂停 · Esc 取消选中</div>
+    </div>
+  </aside>
+</main>
+
+<div id="choices" class="choices hidden">
+  <h3>🎁 选择一项强化</h3>
+</div>
+
+<div id="over" class="over hidden"></div>
+
+<script src="../assets/audio.js"></script>
+<script src="maze.js"></script>
+<script>
+  window.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('#towers .tower').forEach(btn => {
+      btn.addEventListener('click', () => MAZE.selectTower(btn.dataset.kind));
+    });
+    document.getElementById('nextWaveBtn').addEventListener('click', () => MAZE.nextWave());
+  });
+</script>
+
+</body>
+</html>

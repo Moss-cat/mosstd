@@ -1,0 +1,11 @@
+# Netlify 部署配置：静态游戏 + 排行榜函数
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+# 前端统一请求同源 /api/leaderboard，这里转发到函数
+[[redirects]]
+  from = "/api/leaderboard"
+  to = "/.netlify/functions/leaderboard"
+  status = 200
+  force = true

@@ -1,0 +1,16 @@
+{
+  "name": "chip-td",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CHIP TD 芯片塔防：Canvas 塔防游戏与排行榜服务",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@netlify/blobs": "8.2.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
