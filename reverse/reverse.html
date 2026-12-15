@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>反向塔防 · MOSSTD</title>
+<link rel="stylesheet" href="reverse.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap bar">
+    <a class="logo" href="../index.html">
+      <b>MOSSTD</b><em>反向塔防</em>
+    </a>
+    <div class="top-note">你是进攻方 · 选兵出战 · 8 轮破 AI 防线</div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="game-main">
+    <canvas id="reverseCanvas"></canvas>
+    <div id="rflash" class="flash"></div>
+  </section>
+
+  <aside class="side">
+    <div class="hud">
+      <div class="hud-row"><span>💰 金</span><b id="rgold">120</b></div>
+      <div class="hud-row"><span>❤️ 命</span><b id="rlives">10</b></div>
+      <div class="hud-row"><span>📦 轮</span><b id="rround">0/8</b></div>
+      <div class="hud-row"><span>⚙️ 阶</span><b id="rphase">部署</b></div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head"><h3>选兵（1-6）</h3></div>
+      <div id="heroes" class="heroes">
+        <button id="rh_spear"  class="hero" data-kind="spear">
+          <span class="h-glyph">🗡️</span>
+          <span class="h-name">长矛兵</span>
+          <span class="h-stat">HP100·攻20</span>
+          <em class="cost">20</em>
+        </button>
+        <button id="rh_shield" class="hero" data-kind="shield">
+          <span class="h-glyph">🛡️</span>
+          <span class="h-name">盾兵</span>
+          <span class="h-stat">HP260·肉盾</span>
+          <em class="cost">35</em>
+        </button>
+        <button id="rh_archer" class="hero" data-kind="archer">
+          <span class="h-glyph">🏹</span>
+          <span class="h-name">弓手</span>
+          <span class="h-stat">射程4·攻25</span>
+          <em class="cost">30</em>
+        </button>
+        <button id="rh_berserk" class="hero" data-kind="berserk">
+          <span class="h-glyph">🪓</span>
+          <span class="h-name">狂战士</span>
+          <span class="h-stat">攻45·速度快</span>
+          <em class="cost">55</em>
+        </button>
+        <button id="rh_mage" class="hero" data-kind="mage">
+          <span class="h-glyph">🔮</span>
+          <span class="h-name">法师</span>
+          <span class="h-stat">溅射1.2格</span>
+          <em class="cost">60</em>
+        </button>
+        <button id="rh_tank" class="hero" data-kind="tank">
+          <span class="h-glyph">🚜</span>
+          <span class="h-name">工程车</span>
+          <span class="h-stat">400血·拆塔</span>
+          <em class="cost">80</em>
+        </button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head"><h3>操作</h3></div>
+      <button id="startRoundBtn" class="btn primary full">▶ 开战 (R)</button>
+      <div class="hint-row">选兵后点起点附近部署区 · 空格暂停 · Esc 取消</div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head"><h3>规则</h3></div>
+      <div class="rules">
+        <p>👹 你是进攻方！把兵派出去，沿路径冲向对面</p>
+        <p>🏹 AI 塔会自动攻击你的兵</p>
+        <p>🎁 每轮结束三选一强化</p>
+        <p>🏆 8 轮里把 AI 血量打空即胜利</p>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<div id="rchoices" class="choices hidden">
+  <h3>🎁 选择一项强化</h3>
+</div>
+
+<div id="rover" class="over hidden"></div>
+
+<script src="../assets/audio.js"></script>
+<script src="reverse.js"></script>
+<script>
+  window.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('#heroes .hero').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (window.REVERSE && typeof REVERSE._selHero !== 'undefined') { REVERSE._selHero(btn.dataset.kind); }
+      });
+    });
+    document.getElementById('startRoundBtn').addEventListener('click', () => { if (window.REVERSE) REVERSE.startRound(); });
+  });
+</script>
+
+</body>
+</html>

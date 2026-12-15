@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>节奏塔防 · MOSSTD</title>
+<link rel="stylesheet" href="rhythm.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap bar">
+    <a class="logo" href="../index.html">
+      <b>MOSSTD</b><em>节奏塔防</em>
+    </a>
+    <div class="top-note">♪ BPM 100 · 每拍一点 · 沿蛇形路径</div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="game-main">
+    <canvas id="rhythmCanvas"></canvas>
+    <div id="rhflash" class="flash"></div>
+  </section>
+
+  <aside class="side">
+    <div class="hud">
+      <div class="hud-row"><span>💰 金</span><b id="rhgold">150</b></div>
+      <div class="hud-row"><span>❤️ 命</span><b id="rhlives">15</b></div>
+      <div class="hud-row"><span>♪ 拍</span><b id="rhbeat">0</b></div>
+      <div class="hud-row"><span>⏱ 速</span><b>BPM100</b></div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head"><h3>选塔（1-4）</h3></div>
+      <div class="towers">
+        <button id="rht_note" class="tower" data-kind="note">
+          <span class="t-glyph">♪</span>
+          <span class="t-name">音符塔</span>
+          <span class="t-stat">射程2.5·伤害15</span>
+          <em class="cost">30</em>
+        </button>
+        <button id="rht_chord" class="tower" data-kind="chord">
+          <span class="t-glyph">♫</span>
+          <span class="t-name">和弦塔</span>
+          <span class="t-stat">burst3次连发</span>
+          <em class="cost">60</em>
+        </button>
+        <button id="rht_rest" class="tower" data-kind="rest">
+          <span class="t-glyph">⏸</span>
+          <span class="t-name">休止塔</span>
+          <span class="t-stat">减速40%</span>
+          <em class="cost">50</em>
+        </button>
+        <button id="rht_wave" class="tower" data-kind="wave">
+          <span class="t-glyph">〰️</span>
+          <span class="t-name">波塔</span>
+          <span class="t-stat">1.5格溅射</span>
+          <em class="cost">90</em>
+        </button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head"><h3>规则</h3></div>
+      <div class="rules">
+        <p>🎵 节拍器一直走，敌人沿蛇形路径从入进到出去</p>
+        <p>♪ 每 600ms 一拍，这一拍内你可以放塔</p>
+        <p>🏰 只能在非路径格放塔，敌人走路径</p>
+        <p>🗑️ 敌人到终点你丢一条命，输光结束</p>
+      </div>
+      <div class="hint-row">空格暂停 · Esc 取消 · 1-4 选塔</div>
+    </div>
+  </aside>
+</main>
+
+<div id="rhover" class="hidden"></div>
+
+<div id="rh_over" class="over hidden"></div>
+
+<script src="../assets/audio.js"></script>
+<script src="rhythm.js"></script>
+<script>
+  window.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.towers .tower').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (window.RHYTHM) RHYTHM._selTower(btn.dataset.kind);
+      });
+    });
+  });
+</script>
+
+</body>
+</html>

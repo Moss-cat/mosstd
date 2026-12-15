@@ -61,6 +61,33 @@ const GAMES = [
     hot: 78,
     stats: [['16', '网格'], ['4', '塔种'], ['5', '敌种'], ['10', '波次']],
     featured: true
+  },
+  {
+    id: 'reverse',
+    name: 'REVERSE TD · 反向塔防',
+    short: 'REVERSE TD',
+    heroTitle: 'REVERSE <span>TD</span> · 反向塔防',
+    sub: '你是进攻方 · 6 种兵种 · 8 轮破 AI 防线',
+    desc: '这回你当进攻方！在起点前部署兵牌，派它们沿路径冲向 AI 防线。盾兵扛伤害、弓手远程清塔、狂战士暴力冲锋。每轮结束三选一强化。',
+    tags: ['塔防', '反向', '策略', '单机'],
+    url: 'reverse/reverse.html',
+    addedAt: Date.parse('2026-12-15T00:00:00+08:00'),
+    hot: 72,
+    stats: [['6', '兵种'], ['3', 'AI塔'], ['8', '轮次'], ['∞', '乐趣']],
+    featured: true
+  },
+  {
+    id: 'rhythm',
+    name: 'RHYTHM TD · 节奏塔防',
+    short: 'RHYTHM TD',
+    heroTitle: 'RHYTHM <span>TD</span> · 节奏塔防',
+    sub: 'BPM 100 · 固定路径 · 每拍放塔',
+    desc: '节拍器一直走！敌人沿蛇形路径从入到出，每 600ms 一拍这一拍里你可以放塔。音符塔单体、和弦塔连发、休止塔减速、波塔溅射。',
+    tags: ['塔防', '节奏', '音游', '休闲'],
+    url: 'rhythm/rhythm.html',
+    addedAt: Date.parse('2026-12-15T00:00:00+08:00'),
+    hot: 68,
+    stats: [['4', '塔种'], ['5', '敌种'], ['♪', '节拍'], ['∞', '音浪']]
   }
 ];
 
