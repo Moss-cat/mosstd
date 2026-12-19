@@ -46,7 +46,7 @@
     over: null,           // null | 'win' | 'lose'
     hover: null,
     selTower: null,
-    pendingUpgrade: null,
+    pendingTower: null,
     choices: null,        // Roguelike 三选一
     score: 0,
     kills: 0,
@@ -67,13 +67,20 @@
     S.lives = MAX_LEAKED;
     S.wave = 0;
     S.waveDone = false;
+    S.spawning = false;
+    S.spawningDone = false;
+    S.spawnQueue = [];
     S.over = null;
     S.buffs = {};
     S.choices = null;
     S.score = 0;
     S.kills = 0;
+    S.pendingTower = null;
+    S.selTower = null;
+    S.hover = null;
+    S.paused = false;
     S.path = computePath();
-    S.wavePathLen = S.path.length;
+    S.wavePathLen = S.path ? S.path.length : 0;
   }
 
   // ---------- 寻路 ----------
@@ -111,6 +118,8 @@
     if (x === START.x && y === START.y) return false;
     if (x === GOAL.x && y === GOAL.y) return false;
     if (S.grid[y][x] !== 0) return false;
+    // 有敌人站在这一格时不能放塔
+    if (S.enemies.some(e => Math.round(e.x) === x && Math.round(e.y) === y)) return false;
     // 暂时放进去再算路径，确保不断路
     S.grid[y][x] = 'test';
     const ok = !!computePath();
@@ -154,9 +163,10 @@
   function placeTower(x, y, kind) {
     const def = TOWERS[kind];
     if (!def) return false;
-    if (S.gold < def.cost) { flash('金币不够'); return false; }
-    if (!canPlace(x, y)) { flash('不能堵死唯一通道'); return false; }
-    S.gold -= def.cost;
+    const cost = effectiveCost(kind);
+    if (S.gold < cost) { flash('金币不够'); return false; }
+    if (!canPlace(x, y)) { flash('这里不能放塔'); return false; }
+    S.gold -= cost;
     const t = { x, y, kind, lvl: 1, cd: 0, total: 0 };
     S.towers.push(t);
     S.grid[y][x] = kind;
@@ -216,11 +226,12 @@
 
   function recomputeEnemyPath(e) {
     if (!e) return;
-    // 从当前位置找路径到终点
-    const start = { x: e.x, y: e.y };
-    const queue = [[start.x, start.y]];
+    // 从当前所在格找路径到终点（坐标取整，不能用插值浮点）
+    const sx = Math.max(0, Math.min(W - 1, Math.round(e.x)));
+    const sy = Math.max(0, Math.min(H - 1, Math.round(e.y)));
+    const queue = [[sx, sy]];
     const prev = {};
-    prev[start.x + ',' + start.y] = null;
+    prev[sx + ',' + sy] = null;
     while (queue.length) {
       const [x, y] = queue.shift();
       if (x === GOAL.x && y === GOAL.y) break;
@@ -233,17 +244,26 @@
         queue.push([nx, ny]);
       }
     }
-    if (prev[GOAL.x + ',' + GOAL.y] === undefined) { e.path = [start]; return; }
+    if (prev[GOAL.x + ',' + GOAL.y] === undefined) {
+      // 被塔围死：算作漏怪，避免敌人永久冻结
+      S.lives--;
+      e.hp = 0;
+      if (S.lives <= 0) S.over = 'lose';
+      e.path = [[sx, sy]];
+      e.pi = 0;
+      return;
+    }
     const path = [];
     let cur = [GOAL.x, GOAL.y];
     while (cur) { path.push(cur); cur = prev[cur[0] + ',' + cur[1]]; }
     path.reverse();
     e.path = path;
+    e.x = path[0][0]; e.y = path[0][1];
     e.pi = 0;
   }
 
   function damageEnemy(e, dmg) {
-    if (!e) return;
+    if (!e || e.hp <= 0) return false;
     if (e.shield > 0) {
       const s = Math.min(e.shield, dmg);
       e.shield -= s; dmg -= s;
@@ -330,6 +350,14 @@
     S.lastFrame = now;
     const dt = Math.min(0.05, raw / 1000) * (S.paused ? 0 : S.speedMul);
 
+    // 已结束：只重绘，不再推进逻辑
+    if (S.over) {
+      draw();
+      updateUI();
+      requestAnimationFrame(frame);
+      return;
+    }
+
     // 生成敌人
     if (S.spawning && S.spawnQueue.length) {
       S.spawnQueue[0].delay -= dt;
@@ -371,8 +399,10 @@
 
     // 投射物
     for (const p of S.projectiles) {
+      if (p.done) continue;
       p.t -= dt;
       if (p.t > 0) continue;
+      p.done = true;
       // 结算
       if (p.kind === 'arrow') {
         damageEnemy(p.target, p.dmg);
@@ -389,7 +419,7 @@
         }
       }
     }
-    S.projectiles = S.projectiles.filter(p => p.t > -0.02);
+    S.projectiles = S.projectiles.filter(p => !p.done);
 
     // 清理敌人
     S.enemies = S.enemies.filter(e => e.hp > 0);
@@ -398,10 +428,9 @@
     if (S.spawningDone && S.enemies.length === 0 && !S.waveDone && !S.over) {
       S.waveDone = true;
       S.spawning = false;
-      // Roguelike 三选一
-      S.choices = rollChoices();
-      S.gold += 40 + S.wave * 10;
+      S.gold += Math.round((40 + S.wave * 10) * (S.buffs.pathGoldMul || 1));
       if (S.wave >= TOTAL_WAVES) S.over = 'win';
+      else S.choices = rollChoices();
       SFX('wave', 0.4);
     }
 
@@ -477,7 +506,7 @@
   }
 
   function SFX(n, v) {
-    try { if (window.SFX && SFX.play) SFX.play(n, v); } catch (e) {}
+    try { if (window.SFX && window.SFX.play) window.SFX.play(n, v); } catch (e) {}
   }
 
   function draw() {
@@ -640,6 +669,17 @@
       ctx.textBaseline = 'middle';
       ctx.fillText(`第 ${S.wave} 波来袭！`, canvas.width / 2, 35);
     }
+
+    // 暂停提示
+    if (S.paused && !S.over) {
+      ctx.fillStyle = 'rgba(0,0,0,.55)';
+      ctx.fillRect(canvas.width / 2 - 60, canvas.height / 2 - 18, 120, 36);
+      ctx.fillStyle = '#ffd166';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('已暂停', canvas.width / 2, canvas.height / 2);
+    }
   }
 
   function drawCell(x, y, color, label) {
@@ -657,7 +697,8 @@
   function bindEvents() {
     canvas.addEventListener('mousemove', e => {
       const rect = canvas.getBoundingClientRect();
-      const px = e.clientX - rect.left, py = e.clientY - rect.top;
+      const sc = canvas.width / rect.width;
+      const px = (e.clientX - rect.left) * sc, py = (e.clientY - rect.top) * sc;
       const gx = Math.floor((px - panX) / cell);
       const gy = Math.floor((py - panY) / cell);
       S.hover = (gx >= 0 && gx < W && gy >= 0 && gy < H) ? { x: gx, y: gy } : null;
@@ -667,7 +708,8 @@
     canvas.addEventListener('click', e => {
       if (S.choices || S.over) return;
       const rect = canvas.getBoundingClientRect();
-      const px = e.clientX - rect.left, py = e.clientY - rect.top;
+      const sc = canvas.width / rect.width;
+      const px = (e.clientX - rect.left) * sc, py = (e.clientY - rect.top) * sc;
       const gx = Math.floor((px - panX) / cell);
       const gy = Math.floor((py - panY) / cell);
       if (gx < 0 || gx >= W || gy < 0 || gy >= H) return;
@@ -679,8 +721,8 @@
       else if (e.key === '3') selectTower('bomb');
       else if (e.key === '4') selectTower('tesla');
       else if (e.key === 'Escape') { S.pendingTower = null; S.selTower = null; }
-      else if (e.key === ' ') { S.paused = !S.paused; }
-      else if (e.key.toLowerCase() === 'n') nextWave();
+      else if (e.key === ' ') { e.preventDefault(); S.paused = !S.paused; }
+      else if (e.key === 'Enter') { e.preventDefault(); nextWave(); }
     });
   }
 
@@ -736,45 +778,59 @@
       btn.disabled = S.gold < cost || !!S.choices || !!S.over;
       btn.querySelector('.cost').textContent = cost;
     }
-    // 升级 / 拆除面板
+    // 升级 / 拆除面板（只在内容变化时重建，否则点击会被每帧替换的节点吞掉）
     const up = document.getElementById('upgradePanel');
-    if (S.selTower) {
-      const t = S.towers.find(t => t.x === S.selTower.x && t.y === S.selTower.y);
-      if (t) {
-        const def = TOWERS[t.kind];
-        const cost = Math.floor(def.cost * (0.8 + t.lvl * 0.6));
-        const refund = Math.floor(def.cost * (0.6 + (t.lvl - 1) * 0.3));
-        up.classList.remove('hidden');
-        up.innerHTML = `<b>${def.glyph} ${def.name}</b> · Lv.${t.lvl} · 已射 ${t.total} 次` +
-          `<div class="up-row"><span>升一级</span><button class="btn" id="btnUp" ${t.lvl >= 3 ? 'disabled' : ''}>${t.lvl >= 3 ? '已满级' : cost + ' 金'}</button></div>` +
+    const sel = S.selTower ? S.towers.find(t => t.x === S.selTower.x && t.y === S.selTower.y) : null;
+    if (sel) {
+      const def = TOWERS[sel.kind];
+      const cost = Math.floor(def.cost * (0.8 + sel.lvl * 0.6));
+      const refund = Math.floor(def.cost * (0.6 + (sel.lvl - 1) * 0.3));
+      up.classList.remove('hidden');
+      const sig = `${sel.x},${sel.y}|${sel.kind}|${sel.lvl}|${cost}|${refund}`;
+      if (up.dataset.sig !== sig) {
+        up.dataset.sig = sig;
+        up.innerHTML = `<b>${def.glyph} ${def.name}</b> · Lv.${sel.lvl}` +
+          `<div class="up-row"><span>升一级</span><button class="btn" id="btnUp" ${sel.lvl >= 3 ? 'disabled' : ''}>${sel.lvl >= 3 ? '已满级' : cost + ' 金'}</button></div>` +
           `<div class="up-row"><span>拆除</span><button class="btn ghost" id="btnSell">+${refund} 金</button></div>` +
           `<div class="up-row"><span>路径长度</span><b>${S.wavePathLen} 格</b></div>`;
-        document.getElementById('btnUp').onclick = () => upgradeTower(t.x, t.y);
-        document.getElementById('btnSell').onclick = () => { sellTower(t.x, t.y); S.selTower = null; };
+        document.getElementById('btnUp').onclick = () => upgradeTower(sel.x, sel.y);
+        document.getElementById('btnSell').onclick = () => { sellTower(sel.x, sel.y); S.selTower = null; };
       }
     } else {
+      if (S.selTower) S.selTower = null;
       up.classList.add('hidden');
+      up.dataset.sig = '';
     }
     // Roguelike 三选一
     const ch = document.getElementById('choices');
     if (S.choices) {
       ch.classList.remove('hidden');
-      ch.innerHTML = '<h3>选择一项强化</h3>' + S.choices.map(c =>
-        `<button class="choice" data-id="${c.id}"><b>${c.text}</b></button>`
-      ).join('');
-      ch.querySelectorAll('.choice').forEach(b => b.onclick = () => applyChoice(b.dataset.id));
+      const sig = S.choices.map(c => c.id).join(',');
+      if (ch.dataset.sig !== sig) {
+        ch.dataset.sig = sig;
+        ch.innerHTML = '<h3>选择一项强化</h3>' + S.choices.map(c =>
+          `<button class="choice" data-id="${c.id}"><b>${c.text}</b></button>`
+        ).join('');
+        ch.querySelectorAll('.choice').forEach(b => b.onclick = () => applyChoice(b.dataset.id));
+      }
     } else {
+      if (ch.dataset.sig) { ch.dataset.sig = ''; ch.innerHTML = ''; }
       ch.classList.add('hidden');
     }
     // 结束
     const ov = document.getElementById('over');
     if (S.over) {
       ov.classList.remove('hidden');
-      ov.innerHTML = `<h2>${S.over === 'win' ? '🎉 胜利！' : '💀 失败'}</h2>` +
-        `<p>守住 ${S.wave}/${TOTAL_WAVES} 波 · 击杀 ${S.kills} · 分数 ${S.score}</p>` +
-        `<button class="btn primary" id="btnRestart">再来一局</button>`;
-      document.getElementById('btnRestart').onclick = () => { reset(); nextWave(); };
+      const sig = `${S.over}|${S.wave}|${S.kills}|${S.score}`;
+      if (ov.dataset.sig !== sig) {
+        ov.dataset.sig = sig;
+        ov.innerHTML = `<h2>${S.over === 'win' ? '🎉 胜利！' : '💀 失败'}</h2>` +
+          `<p>守住 ${S.wave}/${TOTAL_WAVES} 波 · 击杀 ${S.kills} · 分数 ${S.score}</p>` +
+          `<button class="btn primary" id="btnRestart">再来一局</button>`;
+        document.getElementById('btnRestart').onclick = () => { reset(); nextWave(); };
+      }
     } else {
+      if (ov.dataset.sig) ov.dataset.sig = '';
       ov.classList.add('hidden');
     }
   }

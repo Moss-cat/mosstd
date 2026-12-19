@@ -14,7 +14,7 @@
   const TOWERS = {
     note:  { name: '音符塔', glyph: '♪', cost: 30, dmg: 15, range: 2.5, rate: 0.8, color: '#ffd166' },
     chord: { name: '和弦塔', glyph: '♫', cost: 60, dmg: 10, range: 2, rate: 0.35, color: '#9ef0a0', burst: 3 }, // 每拍多射几次
-    rest:  { name: '休止塔', glyph: '⏸', cost: 50, dmg: 8, range: 3, rate: 1.0, slow: 0.4, color: '#8ab4ff' },
+    rest:  { name: '休止塔', glyph: '⏸', cost: 50, dmg: 8, range: 3, rate: 1.0, slow: 0.4, slowDur: 1.2, color: '#8ab4ff' },
     wave:  { name: '波塔',   glyph: '〰️', cost: 90, dmg: 30, range: 2, rate: 1.5, splash: 1.5, color: '#c9a7ff' }
   };
 
@@ -38,7 +38,15 @@
   })();
 
   // 哪些格子是路径（敌人走），哪些是塔位
-  const pathSet = new Set(PATH.map(p => p.x + ',' + p.y));
+  const pathSet = new Set();
+  for (let i = 0; i < PATH.length; i++) {
+    pathSet.add(PATH[i].x + ',' + PATH[i].y);
+    const n = PATH[i + 1];
+    // 换行时敌人会垂直穿过中间格，这一格也不能建塔
+    if (n && Math.abs(n.y - PATH[i].y) > 1) {
+      pathSet.add(PATH[i].x + ',' + (PATH[i].y + Math.sign(n.y - PATH[i].y)));
+    }
+  }
   const buildable = new Set();
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!pathSet.has(x + ',' + y)) buildable.add(x + ',' + y);
 
@@ -132,25 +140,33 @@
     S.lastFrame = now;
     const dt = Math.min(0.05, raw / 1000) * (S.paused ? 0 : S.speedMul);
 
+    if (S.over) { draw(); updateUI(); requestAnimationFrame(frame); return; }
+
     if (!S.lastBeatAt) S.lastBeatAt = now;
     const beatMs = 60000 / S.bpm;
-    S.beatProgress = ((now - S.lastBeatAt) % beatMs) / beatMs;
-
-    if (now - S.lastBeatAt >= beatMs) {
-      S.lastBeatAt += beatMs;
-      S.beat++;
-      S.beatFlash = 0.25;
-      SFX('click', 0.12);
-      trySpawnEnemy(S.beat);
+    if (S.paused) {
+      // 暂停时把节拍器钉住，恢复后不会抢拍
+      S.lastBeatAt = now;
+      S.beatProgress = 0;
+      S.beatFlash = 0;
+    } else {
+      // 切后台回来时不补拍，避免一次性刷出一堆敌人
+      if (now - S.lastBeatAt > beatMs * 4) S.lastBeatAt = now;
+      while (now - S.lastBeatAt >= beatMs) {
+        S.lastBeatAt += beatMs;
+        S.beat++;
+        S.beatFlash = 0.25;
+        SFX('click', 0.12);
+        trySpawnEnemy(S.beat);
+      }
+      S.beatProgress = ((now - S.lastBeatAt) % beatMs) / beatMs;
     }
     if (S.beatFlash > 0) S.beatFlash -= dt;
-
-    if (S.over) { draw(); updateUI(); requestAnimationFrame(frame); return; }
 
     // 敌人沿路径移动
     for (const e of S.enemies) {
       if (e.slowT > 0) e.slowT -= dt;
-      const step = (e.slowT > 0 ? e.speed * 0.5 : e.speed) * dt;
+      const step = (e.slowT > 0 ? e.speed * (e.slowMul || 0.6) : e.speed) * dt;
       e.progress += step;
       while (e.progress >= 1 && e.pathIdx < PATH.length - 1) {
         e.progress -= 1;
@@ -170,9 +186,9 @@
     // 塔开火
     for (const t of S.towers) {
       t.cd -= dt;
+      if (t.cd > 0) continue;
       const def = TOWERS[t.kind];
-      if (t.cd > 0 && t.burstLeft <= 0) continue;
-      // 找最近敌人
+      // 找最靠前的敌人
       let target = null, bestIdx = -1, bestD = Infinity;
       for (const e of S.enemies) {
         if (e.hp <= 0) continue;
@@ -182,22 +198,19 @@
           bestIdx = e.pathIdx; bestD = d; target = e;
         }
       }
-      if (!target) { t.burstLeft = 0; continue; }
-      fireTower(t, target, def);
-      t.total++;
-      if (def.burst && t.burstLeft > 0) {
-        t.burstLeft--;
-        t.cd = def.rate / (def.burst - 1);
-      } else {
-        t.burstLeft = def.burst || 0;
-        t.cd = def.rate;
-      }
+      if (!target) continue;
+      const shots = def.burst || 1;
+      for (let i = 0; i < shots; i++) fireTower(t, target, def, i);
+      t.total += shots;
+      t.cd = def.rate;
     }
 
     // 投射物
     for (const p of S.projectiles) {
+      if (p.done) continue;
       p.t -= dt;
       if (p.t > 0) continue;
+      p.done = true;
       if (p.kind === 'splash') {
         for (const e of S.enemies) {
           const d = Math.hypot(e.x - p.tx, e.y - p.ty);
@@ -205,10 +218,13 @@
         }
       } else {
         damageEnemy(p.target, p.dmg);
-        if (p.slow && p.target && p.target.hp > 0) p.target.slowT = p.slow;
+        if (p.slow && p.target && p.target.hp > 0) {
+          p.target.slowT = p.slowDur || 1;
+          p.target.slowMul = 1 - p.slow;
+        }
       }
     }
-    S.projectiles = S.projectiles.filter(p => p.t > -0.02);
+    S.projectiles = S.projectiles.filter(p => !p.done);
 
     S.enemies = S.enemies.filter(e => e.hp > 0);
 
@@ -222,13 +238,14 @@
     requestAnimationFrame(frame);
   }
 
-  function fireTower(t, target, def) {
+  function fireTower(t, target, def, seq) {
     const tx = target.x, ty = target.y;
-    SFX('shoot', 0.1);
+    const delay = 0.18 + (seq || 0) * 0.05;
+    if (seq === 0) SFX('shoot', 0.1);
     if (def.splash) {
-      S.projectiles.push({ x: t.x, y: t.y, tx, ty, t: 0.25, kind: 'splash', dmg: def.dmg, splash: def.splash });
+      S.projectiles.push({ x: t.x, y: t.y, tx, ty, t: 0.25 + (seq || 0) * 0.05, kind: 'splash', dmg: def.dmg, splash: def.splash });
     } else {
-      S.projectiles.push({ x: t.x, y: t.y, tx, ty, t: 0.18, kind: t.kind, dmg: def.dmg, slow: def.slow, target });
+      S.projectiles.push({ x: t.x, y: t.y, tx, ty, t: delay, kind: t.kind, dmg: def.dmg, slow: def.slow, slowDur: def.slowDur, target });
     }
   }
 
@@ -372,6 +389,16 @@
       ctx.fillStyle = `rgba(255,209,102,${S.beatFlash})`;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
+
+    // 暂停提示
+    if (S.paused && !S.over) {
+      ctx.fillStyle = 'rgba(0,0,0,.55)';
+      ctx.fillRect(canvas.width / 2 - 60, canvas.height / 2 - 18, 120, 36);
+      ctx.fillStyle = '#ffd166';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('已暂停', canvas.width / 2, canvas.height / 2);
+    }
   }
 
   function drawTile(x, y, color, label) {
@@ -389,28 +416,30 @@
     el.textContent = msg; el.classList.add('show');
     clearTimeout(flash._t); flash._t = setTimeout(() => el.classList.remove('show'), 1100);
   }
-  function SFX(n, v) { try { if (window.SFX && SFX.play) SFX.play(n, v); } catch (e) {} }
+  function SFX(n, v) { try { if (window.SFX && window.SFX.play) window.SFX.play(n, v); } catch (e) {} }
 
   function bindEvents() {
     canvas.addEventListener('mousemove', e => {
       const rect = canvas.getBoundingClientRect();
+      const sc = canvas.width / rect.width;
       S.hover = {
-        x: Math.floor((e.clientX - rect.left) / cell),
-        y: Math.floor((e.clientY - rect.top) / cell)
+        x: Math.floor(((e.clientX - rect.left) * sc) / cell),
+        y: Math.floor(((e.clientY - rect.top) * sc) / cell)
       };
     });
     canvas.addEventListener('mouseleave', () => { S.hover = null; });
     canvas.addEventListener('click', e => {
       if (!S.pendingTower || S.over) return;
       const rect = canvas.getBoundingClientRect();
-      const x = Math.floor((e.clientX - rect.left) / cell);
-      const y = Math.floor((e.clientY - rect.top) / cell);
+      const sc = canvas.width / rect.width;
+      const x = Math.floor(((e.clientX - rect.left) * sc) / cell);
+      const y = Math.floor(((e.clientY - rect.top) * sc) / cell);
       placeTower(x, y, S.pendingTower);
     });
     window.addEventListener('keydown', e => {
       const map = { '1': 'note', '2': 'chord', '3': 'rest', '4': 'wave' };
       if (map[e.key]) S.pendingTower = S.pendingTower === map[e.key] ? null : map[e.key];
-      else if (e.key === ' ') S.paused = !S.paused;
+      else if (e.key === ' ') { e.preventDefault(); S.paused = !S.paused; }
       else if (e.key === 'Escape') S.pendingTower = null;
     });
   }
@@ -428,16 +457,28 @@
       btn.querySelector('.cost').textContent = def.cost;
     }
     // 结束
-    const ov = document.getElementById('rhover');
+    const ov = document.getElementById('rh_over');
     if (S.over) {
       ov.classList.remove('hidden');
-      ov.innerHTML = `<h2>${S.over === 'win' ? '🎵 完美演奏！' : '💀 节奏崩了'}</h2>` +
-        `<p>第 ${S.beat} 拍 · 剩余生命 ${S.lives}</p>` +
-        `<button class="btn primary" id="rhRestart">再来一局</button>`;
-      document.getElementById('rhRestart').onclick = () => { reset(); };
-    } else ov.classList.add('hidden');
+      const sig = `${S.over}|${S.beat}|${S.lives}`;
+      if (ov.dataset.sig !== sig) {
+        ov.dataset.sig = sig;
+        ov.innerHTML = `<h2>${S.over === 'win' ? '🎵 完美演奏！' : '💀 节奏崩了'}</h2>` +
+          `<p>第 ${S.beat} 拍 · 剩余生命 ${S.lives}</p>` +
+          `<button class="btn primary" id="rhRestart">再来一局</button>`;
+        document.getElementById('rhRestart').onclick = () => { reset(); };
+      }
+    } else {
+      if (ov.dataset.sig) ov.dataset.sig = '';
+      ov.classList.add('hidden');
+    }
+  }
+
+  function selectTower(kind) {
+    if (S.over) return;
+    S.pendingTower = S.pendingTower === kind ? null : kind;
   }
 
   window.addEventListener('DOMContentLoaded', () => { reset(); init(); });
-  window.RHYTHM = { reset, TOWERS, ENEMIES, placeTower };
+  window.RHYTHM = { reset, TOWERS, ENEMIES, placeTower, selectTower };
 })();

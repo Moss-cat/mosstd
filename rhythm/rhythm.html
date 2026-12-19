@@ -73,8 +73,6 @@
   </aside>
 </main>
 
-<div id="rhover" class="hidden"></div>
-
 <div id="rh_over" class="over hidden"></div>
 
 <script src="../assets/audio.js"></script>
@@ -83,7 +81,7 @@
   window.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.towers .tower').forEach(btn => {
       btn.addEventListener('click', () => {
-        if (window.RHYTHM) RHYTHM._selTower(btn.dataset.kind);
+        if (window.RHYTHM) RHYTHM.selectTower(btn.dataset.kind);
       });
     });
   });

@@ -8,8 +8,10 @@
   const W = 18, H = 10;
   const START = { x: 0, y: 4 };
   const GOAL  = { x: W - 1, y: 4 };
-  const MAX_LIVES = 10;
+  const MAX_LIVES = 3;
   const TOTAL_ROUNDS = 8;
+  const AI_MAX_HP = 900;      // AI 基地血量，打空即胜利
+  const BREACH_MUL = 1.5;     // 每只兵抵达终点造成「造价 × 1.5」的破坏
   const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
   const HEROES = {
@@ -34,6 +36,7 @@
     projectiles: [],
     gold: 120,
     lives: MAX_LIVES,
+    aiHp: AI_MAX_HP,
     round: 0,
     phase: 'deploy',     // deploy → fight → reward → ...
     spawnQueue: [],
@@ -48,24 +51,31 @@
     paused: false,
     speedMul: 1,
     selected: null,
-    bonusDmg: 0, bonusHp: 0
+    bonusDmg: 0, bonusHp: 0,
+    freeSpear: false, allyRange: 0,
+    builtRound: -1,
+    breached: false
   };
 
   function reset() {
-    S.grid = Array.from({ length: H }, () => new Array(W).fill(0));
-    // 随机放一些障碍（不堵死）
-    for (let i = 0; i < 8; i++) {
-      const x = 1 + Math.floor(Math.random() * (W - 2));
-      const y = Math.floor(Math.random() * H);
-      if (!(x === START.x && y === START.y) && !(x === GOAL.x && y === GOAL.y)) {
-        S.grid[y][x] = 'wall';
+    // 反复生成地图，直到起点到终点确实有路
+    for (let attempt = 0; attempt < 20; attempt++) {
+      S.grid = Array.from({ length: H }, () => new Array(W).fill(0));
+      for (let i = 0; i < 8; i++) {
+        const x = 1 + Math.floor(Math.random() * (W - 2));
+        const y = Math.floor(Math.random() * H);
+        if (!(x === START.x && y === START.y) && !(x === GOAL.x && y === GOAL.y)) {
+          S.grid[y][x] = 'wall';
+        }
       }
+      S.aiTowers = placeInitialTowers();
+      if (computePath()) break;
     }
-    S.aiTowers = [];
     S.allies = [];
     S.projectiles = [];
     S.gold = 120;
     S.lives = MAX_LIVES;
+    S.aiHp = AI_MAX_HP;
     S.round = 0;
     S.phase = 'deploy';
     S.spawnQueue = [];
@@ -73,10 +83,13 @@
     S.choices = null;
     S.over = null;
     S.selected = null;
+    S.pendingHero = null;
+    S.paused = false;
     S.bonusDmg = 0; S.bonusHp = 0;
+    S.freeSpear = false; S.allyRange = 0;
+    S.builtRound = -1;
+    S.breached = false;
     S.path = computePath();
-    // 初始 AI 塔（前 2 轮）
-    S.aiTowers = placeInitialTowers();
   }
 
   function computePath(start) {
@@ -115,7 +128,8 @@
     ];
     for (const p of near) {
       if (p.x < 0 || S.grid[p.y][p.x] !== 0) continue;
-      towers.push({ x: p.x, y: p.y, kind: 'arrow', cd: 0, total: 0 });
+      const def = AI_TOWERS.arrow;
+      towers.push({ x: p.x, y: p.y, kind: 'arrow', hp: def.hp, maxHp: def.hp, cd: 0, total: 0 });
     }
     return towers;
   }
@@ -127,6 +141,7 @@
     if (S.grid[y][x] !== 0) return false;
     if (S.aiTowers.some(t => t.x === x && t.y === y)) return false;
     if (S.allies.some(a => Math.abs(a.x - x) < 0.3 && Math.abs(a.y - y) < 0.3)) return false;
+    if (S.spawnQueue.some(s => s.x === x && s.y === y)) return false;
     // 起点前 3 列是部署区
     if (x > 2) return false;
     return true;
@@ -136,11 +151,14 @@
     if (S.phase !== 'deploy') { flash('部署阶段才能放兵'); return false; }
     if (!HEROES[kind]) return false;
     const def = HEROES[kind];
-    if (S.gold < def.cost) { flash('金币不够'); return false; }
+    const free = kind === 'spear' && S.freeSpear;
+    const cost = free ? 0 : def.cost;
+    if (S.gold < cost) { flash('金币不够'); return false; }
     if (!canDeploy(x, y)) { flash('只能在起点附近部署'); return false; }
-    S.gold -= def.cost;
+    S.gold -= cost;
+    if (free) S.freeSpear = false;
     S.spawnQueue.push({ kind, x, y, delay: 0 });
-    flash(`部署 ${def.glyph} ${def.name} -${def.cost}金`);
+    flash(`部署 ${def.glyph} ${def.name} ${free ? '免费' : '-' + cost + '金'}`);
     return true;
   }
 
@@ -150,6 +168,7 @@
     S.phase = 'fight';
     S.spawnDone = false;
     S.round++;
+    S.breached = false;
     flash(`第 ${S.round} 轮 · 开战！`);
     SFX('wave', 0.4);
   }
@@ -157,6 +176,7 @@
   function spawnAllies() {
     for (const s of S.spawnQueue) {
       const def = HEROES[s.kind];
+      const p = computePath({ x: s.x, y: s.y });
       S.allies.push({
         id: S.nextId++,
         kind: s.kind,
@@ -165,7 +185,7 @@
         maxHp: def.hp * (1 + S.bonusHp),
         speed: def.spd,
         slowT: 0,
-        path: computePath({ x: s.x, y: s.y }) || [{ x: s.x, y: s.y }],
+        path: p || [{ x: s.x, y: s.y }],
         pi: 0,
         atkCd: 0,
         total: 0
@@ -179,6 +199,8 @@
     const raw = now - S.lastFrame;
     S.lastFrame = now;
     const dt = Math.min(0.05, raw / 1000) * (S.paused ? 0 : S.speedMul);
+
+    if (S.over) { draw(); updateUI(); requestAnimationFrame(frame); return; }
 
     if (S.phase === 'fight' && !S.spawnDone) {
       spawnAllies();
@@ -200,7 +222,7 @@
       t.total = (t.total || 0) + 1;
       S.projectiles.push({
         x: t.x, y: t.y, tx: target.x, ty: target.y, t: 0.2,
-        kind: t.kind, dmg: def.dmg
+        kind: t.kind, src: 'tower', dmg: def.dmg
       });
       SFX('shoot', 0.15);
     }
@@ -208,6 +230,7 @@
     // 盟友移动/攻击
     for (const a of S.allies) {
       const def = HEROES[a.kind];
+      const atkRange = def.range + (S.allyRange || 0);
       if (a.slowT > 0) a.slowT -= dt;
       if (a.atkCd > 0) a.atkCd -= dt;
 
@@ -215,7 +238,7 @@
       let target = null, bestD = Infinity;
       for (const t of S.aiTowers) {
         const d = Math.hypot(t.x - a.x, t.y - a.y);
-        if (d <= def.range && d < bestD) { target = t; bestD = d; }
+        if (d <= atkRange && d < bestD) { target = t; bestD = d; }
       }
       if (target) {
         // 攻击
@@ -231,7 +254,7 @@
             S.projectiles.push({ x: a.x, y: a.y, tx: target.x, ty: target.y, t: 0.3, kind: 'explode', splash: def.splash });
           } else {
             damageTower(target, dmg);
-            S.projectiles.push({ x: a.x, y: a.y, tx: target.x, ty: target.y, t: 0.2, kind: def.range > 1 ? 'arrow' : 'slash' });
+            S.projectiles.push({ x: a.x, y: a.y, tx: target.x, ty: target.y, t: 0.2, kind: atkRange > 1 ? 'allyarrow' : 'slash' });
           }
           SFX('shoot', 0.15);
         }
@@ -240,23 +263,26 @@
 
       // 向终点移动
       if (!a.path || a.pi >= a.path.length - 1) {
-        a.path = computePath({ x: a.x, y: a.y }) || [{ x: a.x, y: a.y }];
+        a.path = computePath({ x: Math.round(a.x), y: Math.round(a.y) }) || [{ x: a.x, y: a.y }];
         a.pi = 0;
       }
       const curSpd = (a.slowT > 0 ? a.speed * 0.5 : a.speed) * dt;
       const nxt = a.path[a.pi + 1];
-      if (!nxt) continue;
+      if (!nxt) { a.hp = 0; continue; }   // 卡死时直接算阵亡，避免回合永远结束不了
       const dx = nxt[0] - a.x, dy = nxt[1] - a.y;
       const d = Math.hypot(dx, dy);
       if (d < curSpd) {
         a.x = nxt[0]; a.y = nxt[1];
         a.pi++;
         if (a.pi >= a.path.length - 1 && Math.abs(a.x - GOAL.x) < 0.3 && Math.abs(a.y - GOAL.y) < 0.3) {
-          // 突破！
-          S.lives--;
+          // 突破！对 AI 基地造成破坏
+          const dmgBase = Math.round(HEROES[a.kind].cost * BREACH_MUL);
+          S.aiHp = Math.max(0, S.aiHp - dmgBase);
+          S.breached = true;
           a.hp = 0;
-          SFX('lose', 0.3);
-          if (S.lives <= 0) S.over = 'lose';
+          SFX('win', 0.25);
+          flash(`突破防线！AI -${dmgBase}（剩 ${S.aiHp}）`);
+          if (S.aiHp <= 0) { S.over = 'win'; S.phase = 'over'; }
         }
       } else {
         a.x += dx / d * curSpd;
@@ -267,35 +293,37 @@
     // AI 塔受伤
     S.aiTowers = S.aiTowers.filter(t => t.hp > 0);
 
-    // AI 塔随机新增（每隔几轮）
-    if (S.round >= 2 && S.round % 2 === 0 && S.aiTowers.length < 10) {
+    // AI 塔新增（第 2 轮起每轮最多一座，封顶 10 座）
+    if (S.round >= 2 && S.aiTowers.length < 10 && S.builtRound !== S.round) {
+      S.builtRound = S.round;
       tryAITowerBuild();
     }
 
     // 处理投射物
     for (const p of S.projectiles) {
+      if (p.done) continue;
       p.t -= dt;
       if (p.t > 0) continue;
-      if (p.kind === 'arrow' || p.kind === 'bomb' || p.kind === 'ice') {
-        // AI 塔打盟友
-        if (p.kind === 'bomb') {
-          for (const a of S.allies) {
-            const d = Math.hypot(a.x - p.tx, a.y - p.ty);
-            if (d <= 1.2) damageAlly(a, p.dmg * (d < 0.5 ? 1 : 0.7));
-          }
-        } else if (p.kind === 'ice') {
-          const target = findAllyNear(p.tx, p.ty, 0.5);
-          if (target) { damageAlly(target, p.dmg); target.slowT = 0.8; }
-        } else {
-          const target = findAllyNear(p.tx, p.ty, 0.5);
-          if (target) damageAlly(target, p.dmg);
+      p.done = true;
+      if (p.src !== 'tower') continue;
+      // AI 塔打盟友
+      if (p.kind === 'bomb') {
+        for (const a of S.allies) {
+          const d = Math.hypot(a.x - p.tx, a.y - p.ty);
+          if (d <= 1.2) damageAlly(a, p.dmg * (d < 0.5 ? 1 : 0.7));
         }
+      } else if (p.kind === 'ice') {
+        const target = findAllyNear(p.tx, p.ty, 0.5);
+        if (target) { damageAlly(target, p.dmg); target.slowT = 0.8; }
+      } else {
+        const target = findAllyNear(p.tx, p.ty, 0.5);
+        if (target) damageAlly(target, p.dmg);
       }
     }
-    S.projectiles = S.projectiles.filter(p => p.t > -0.02);
+    S.projectiles = S.projectiles.filter(p => !p.done);
     S.allies = S.allies.filter(a => a.hp > 0);
 
-    // 轮结束：所有兵清完或到终点（live 耗尽）
+    // 轮结束：所有兵清完
     if (S.phase === 'fight' && S.allies.length === 0 && !S.over) {
       S.phase = 'reward';
       finishRound();
@@ -339,12 +367,19 @@
     const p = spots[Math.floor(Math.random() * spots.length)];
     const kinds = Object.keys(AI_TOWERS);
     const kind = kinds[Math.floor(Math.random() * kinds.length)];
-    const hp = AI_TOWERS[kind].hp * (1 + S.round * 0.2);
-    S.aiTowers.push({ x: p.x, y: p.y, kind, hp, cd: 0, total: 0 });
+    const hp = Math.round(AI_TOWERS[kind].hp * (1 + S.round * 0.2));
+    S.aiTowers.push({ x: p.x, y: p.y, kind, hp, maxHp: hp, cd: 0, total: 0 });
   }
 
   function finishRound() {
-    if (S.round >= TOTAL_ROUNDS) { S.over = 'win'; S.phase = 'over'; return; }
+    if (S.over) return;
+    // 这一轮一只兵都没突进去，扣一条命
+    if (!S.breached) {
+      S.lives--;
+      flash('本轮没能突破防线 · -1 命');
+      if (S.lives <= 0) { S.over = 'lose'; S.phase = 'over'; return; }
+    }
+    if (S.round >= TOTAL_ROUNDS) { S.over = 'lose'; S.phase = 'over'; return; }
     S.choices = rollChoices();
     S.gold += 60 + S.round * 15;
     SFX('levelup', 0.3);
@@ -374,9 +409,11 @@
     const c = (S.choices || []).find(x => x.id === id) ||
               ALL_BUFFS.find(x => x.id === id);
     if (!c) return;
-    Object.assign(S, c.fx || {});
-    if (c.fx && c.fx.gold) S.gold += c.fx.gold;
-    if (c.fx && c.fx.life) S.lives += c.fx.life;
+    const fx = Object.assign({}, c.fx || {});
+    // 金币 / 生命走累加，不能被 Object.assign 直接覆盖
+    if (fx.gold) { S.gold += fx.gold; delete fx.gold; }
+    if (fx.life) { S.lives += fx.life; delete fx.life; }
+    Object.assign(S, fx);
     S.choices = null;
     S.phase = 'deploy';
     SFX('levelup', 0.3);
@@ -449,8 +486,8 @@
       ctx.fillStyle = '#0b1510';
       ctx.fillText(def.glyph, ox + cell / 2, oy + cell / 2 + 1);
       // 血条
-      const hpMax = def.hp * (1 + S.round * 0.2);
-      const pct = Math.max(0, (t.hp || def.hp) / hpMax);
+      const hpMax = t.maxHp || def.hp;
+      const pct = Math.max(0, (t.hp == null ? def.hp : t.hp) / hpMax);
       ctx.fillStyle = 'rgba(0,0,0,.6)';
       ctx.fillRect(ox + 4, oy + cell - 5, cell - 8, 3);
       ctx.fillStyle = '#ff5f7e';
@@ -538,6 +575,16 @@
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
       ctx.fillText(`战斗中 · 第 ${S.round}/${TOTAL_ROUNDS} 轮`, canvas.width / 2, 8);
     }
+
+    // 暂停提示
+    if (S.paused && !S.over) {
+      ctx.fillStyle = 'rgba(0,0,0,.55)';
+      ctx.fillRect(canvas.width / 2 - 60, canvas.height / 2 - 18, 120, 36);
+      ctx.fillStyle = '#ffd166';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('已暂停', canvas.width / 2, canvas.height / 2);
+    }
   }
 
   function drawTile(x, y, color, label) {
@@ -558,14 +605,15 @@
     clearTimeout(flash._t);
     flash._t = setTimeout(() => el.classList.remove('show'), 1200);
   }
-  function SFX(n, v) { try { if (window.SFX && SFX.play) SFX.play(n, v); } catch (e) {} }
+  function SFX(n, v) { try { if (window.SFX && window.SFX.play) window.SFX.play(n, v); } catch (e) {} }
 
   function bindEvents() {
     canvas.addEventListener('mousemove', e => {
       const rect = canvas.getBoundingClientRect();
+      const sc = canvas.width / rect.width;
       S.hover = {
-        x: Math.floor((e.clientX - rect.left) / cell),
-        y: Math.floor((e.clientY - rect.top) / cell)
+        x: Math.floor(((e.clientX - rect.left) * sc) / cell),
+        y: Math.floor(((e.clientY - rect.top) * sc) / cell)
       };
     });
     canvas.addEventListener('mouseleave', () => { S.hover = null; });
@@ -573,22 +621,30 @@
       if (S.choices || S.over) return;
       if (S.phase !== 'deploy') return;
       const rect = canvas.getBoundingClientRect();
-      const x = Math.floor((e.clientX - rect.left) / cell);
-      const y = Math.floor((e.clientY - rect.top) / cell);
+      const sc = canvas.width / rect.width;
+      const x = Math.floor(((e.clientX - rect.left) * sc) / cell);
+      const y = Math.floor(((e.clientY - rect.top) * sc) / cell);
       if (S.pendingHero) deploy(S.pendingHero, x, y);
     });
     window.addEventListener('keydown', e => {
       const map = { '1': 'spear', '2': 'shield', '3': 'archer', '4': 'berserk', '5': 'mage', '6': 'tank' };
       if (map[e.key]) S.pendingHero = S.pendingHero === map[e.key] ? null : map[e.key];
-      else if (e.key === ' ') S.paused = !S.paused;
+      else if (e.key === ' ') { e.preventDefault(); S.paused = !S.paused; }
       else if (e.key.toLowerCase() === 'r' && S.phase === 'deploy') startRound();
       else if (e.key === 'Escape') S.pendingHero = null;
     });
   }
 
+  function selectHero(kind) {
+    if (S.over) return;
+    if (!HEROES[kind]) return;
+    S.pendingHero = S.pendingHero === kind ? null : kind;
+  }
+
   function updateUI() {
     document.getElementById('rgold').textContent = S.gold;
     document.getElementById('rlives').textContent = S.lives;
+    document.getElementById('rai').textContent = S.aiHp;
     document.getElementById('rround').textContent = `${S.round}/${TOTAL_ROUNDS}`;
     document.getElementById('rphase').textContent = { deploy: '部署', fight: '战斗', reward: '三选一', over: '结束' }[S.phase];
     // 英雄按钮
@@ -603,27 +659,41 @@
     if (sr) {
       sr.disabled = S.phase !== 'deploy' || S.spawnQueue.length === 0 || !!S.choices || !!S.over;
     }
-    // 三选一
+    // 三选一（只在选项变化时重建，避免每帧替换节点导致点击失效）
     const ch = document.getElementById('rchoices');
     if (S.choices) {
       ch.classList.remove('hidden');
-      ch.innerHTML = '<h3>🎁 选择一项强化</h3>' + S.choices.map(c =>
-        `<button class="choice" data-id="${c.id}"><b>${c.text}</b></button>`
-      ).join('');
-      ch.querySelectorAll('.choice').forEach(b => b.onclick = () => applyChoice(b.dataset.id));
-    } else ch.classList.add('hidden');
+      const sig = S.choices.map(c => c.id).join(',');
+      if (ch.dataset.sig !== sig) {
+        ch.dataset.sig = sig;
+        ch.innerHTML = '<h3>🎁 选择一项强化</h3>' + S.choices.map(c =>
+          `<button class="choice" data-id="${c.id}"><b>${c.text}</b></button>`
+        ).join('');
+        ch.querySelectorAll('.choice').forEach(b => b.onclick = () => applyChoice(b.dataset.id));
+      }
+    } else {
+      if (ch.dataset.sig) { ch.dataset.sig = ''; ch.innerHTML = ''; }
+      ch.classList.add('hidden');
+    }
     // 结束
     const ov = document.getElementById('rover');
     if (S.over) {
       ov.classList.remove('hidden');
-      ov.innerHTML = `<h2>${S.over === 'win' ? '🏆 破塔成功！' : '💀 被 AI 挡住了'}</h2>` +
-        `<p>第 ${S.round}/${TOTAL_ROUNDS} 轮 · 剩余生命 ${S.lives}</p>` +
-        `<button class="btn primary" id="rRestart">再来一局</button>`;
-      document.getElementById('rRestart').onclick = () => { reset(); };
-    } else ov.classList.add('hidden');
+      const sig = `${S.over}|${S.round}|${S.lives}|${S.aiHp}`;
+      if (ov.dataset.sig !== sig) {
+        ov.dataset.sig = sig;
+        ov.innerHTML = `<h2>${S.over === 'win' ? '🏆 破塔成功！' : '💀 被 AI 挡住了'}</h2>` +
+          `<p>第 ${S.round}/${TOTAL_ROUNDS} 轮 · AI 基地剩 ${S.aiHp}/${AI_MAX_HP}</p>` +
+          `<button class="btn primary" id="rRestart">再来一局</button>`;
+        document.getElementById('rRestart').onclick = () => { reset(); };
+      }
+    } else {
+      if (ov.dataset.sig) ov.dataset.sig = '';
+      ov.classList.add('hidden');
+    }
   }
 
   window.addEventListener('DOMContentLoaded', () => { reset(); init(); });
 
-  window.REVERSE = { reset, startRound, HEROES, AI_TOWERS, deploy };
+  window.REVERSE = { reset, startRound, HEROES, AI_TOWERS, deploy, selectHero };
 })();

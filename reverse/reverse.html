@@ -25,7 +25,8 @@
   <aside class="side">
     <div class="hud">
       <div class="hud-row"><span>💰 金</span><b id="rgold">120</b></div>
-      <div class="hud-row"><span>❤️ 命</span><b id="rlives">10</b></div>
+      <div class="hud-row"><span>🤖 AI 基地</span><b id="rai">900</b></div>
+      <div class="hud-row"><span>❤️ 命</span><b id="rlives">3</b></div>
       <div class="hud-row"><span>📦 轮</span><b id="rround">0/8</b></div>
       <div class="hud-row"><span>⚙️ 阶</span><b id="rphase">部署</b></div>
     </div>
@@ -84,7 +85,7 @@
         <p>👹 你是进攻方！把兵派出去，沿路径冲向对面</p>
         <p>🏹 AI 塔会自动攻击你的兵</p>
         <p>🎁 每轮结束三选一强化</p>
-        <p>🏆 8 轮里把 AI 血量打空即胜利</p>
+        <p>🏆 把 AI 基地血量打空即胜利（8 轮内）</p>
       </div>
     </div>
   </aside>
@@ -102,7 +103,7 @@
   window.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('#heroes .hero').forEach(btn => {
       btn.addEventListener('click', () => {
-        if (window.REVERSE && typeof REVERSE._selHero !== 'undefined') { REVERSE._selHero(btn.dataset.kind); }
+        if (window.REVERSE && REVERSE.selectHero) REVERSE.selectHero(btn.dataset.kind);
       });
     });
     document.getElementById('startRoundBtn').addEventListener('click', () => { if (window.REVERSE) REVERSE.startRound(); });
